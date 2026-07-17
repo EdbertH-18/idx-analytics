@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portfolio · IDX Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@300;400;500;600&family=Geist:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script src="/static/nav.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:#0c0c0e; --surface:#131316; --card:#18181c; --border:#27272b; --border2:#1f1f23;
+  --text:#e4e4e7; --sub:#71717a; --muted:#3f3f46; --buy:#22c55e; --sell:#ef4444;
+  --blue:#6366f1; --amber:#f59e0b; --mono:'Geist Mono',monospace; --sans:'Geist',system-ui,sans-serif; --r:6px;
+}
+html, body { height: 100%; }
+body { font-family: var(--mono); font-size: 13px; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+.main { padding: 24px; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+
+.banner { padding: 12px 16px; border-radius: var(--r); font-size: 12px; line-height: 1.6;
+  border: 1px solid var(--border); background: var(--card); color: var(--sub); display: none; }
+.banner.error { border-color: rgba(239,68,68,.4); color: #fca5a5; display: block; }
+.banner.warn  { border-color: rgba(245,158,11,.35); color: #fcd34d; display: block; }
+
+.section-title { font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 10px; }
+.section-sub   { font-size: 11px; color: var(--sub); margin-bottom: 12px; }
+
+/* Add-holding form */
+.add-form { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--sub); }
+.field input {
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--r); color: #fff;
+  font-family: var(--mono); font-size: 14px; padding: 8px 12px; width: 130px; outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+.field input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(99,102,241,.15); }
+#f-ticker { text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.card { background: var(--card); border: 1px solid var(--border2); border-radius: var(--r); padding: 14px 16px; }
+.card .label { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--sub); margin-bottom: 8px; }
+.card .value { font-size: 20px; font-weight: 600; }
+.card .delta { font-size: 11px; margin-top: 4px; color: var(--sub); }
+.pos { color: var(--buy); } .neg { color: var(--sell); }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 8px 10px; text-align: right; font-size: 12px; border-bottom: 1px solid var(--border2); white-space: nowrap; }
+th { font-family: var(--sans); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--sub); font-weight: 500; }
+th:first-child, td:first-child { text-align: left; }
+td.tick { font-weight: 600; }
+.panel { background: var(--card); border: 1px solid var(--border2); border-radius: var(--r); padding: 16px; overflow-x: auto; }
+
+.btn { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--r);
+  font-family: var(--sans); font-size: 12px; font-weight: 500; padding: 7px 14px; cursor: pointer;
+  transition: background .15s, border-color .15s; }
+.btn:hover { background: rgba(255,255,255,.05); }
+.btn.active { background: #fff; color: #000; border-color: #fff; }
+.btn.primary { background: #fff; color: #000; border-color: #fff; }
+.btn.primary:disabled { opacity: .5; cursor: default; }
+.btn-row { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+.btn-x { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 2px 6px; }
+.btn-x:hover { color: var(--sell); }
+
+#mc-chart { height: 320px; }
+.stat-row { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 12px; font-size: 12px; color: var(--sub); }
+.stat-row b { color: var(--text); font-weight: 600; }
+
+.advice-strategy { border: 1px solid var(--border); border-radius: var(--r); padding: 12px 14px; margin-bottom: 14px; font-size: 12px; line-height: 1.6; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-family: var(--sans); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.badge.HOLD { background: rgba(113,113,122,.2); color: #a1a1aa; }
+.badge.ADD  { background: rgba(34,197,94,.15); color: var(--buy); }
+.badge.REDUCE { background: rgba(245,158,11,.15); color: var(--amber); }
+.badge.CUT  { background: rgba(239,68,68,.15); color: var(--sell); }
+.badge.aman { background: rgba(34,197,94,.15); color: var(--buy); }
+.badge.base { background: rgba(99,102,241,.15); color: #a5b4fc; }
+.badge.aggressive { background: rgba(239,68,68,.15); color: var(--sell); }
+
+.loading { color: var(--muted); font-size: 12px; padding: 30px 0; text-align: center; }
+.empty   { color: var(--muted); font-size: 12px; padding: 40px 0; text-align: center; line-height: 1.8; }
+</style>
+</head>
+<body>
+<div id="nav-root"></div>
+
+<div class="main">
+  <div id="banner" class="banner"></div>
+
+  <!-- Add holding -->
+  <div class="panel">
+    <div class="section-title">Add holding</div>
+    <div class="section-sub">Enter your position — prices are pulled live from Yahoo Finance.</div>
+    <form class="add-form" id="add-form">
+      <div class="field"><label>Ticker</label><input id="f-ticker" placeholder="BBCA" maxlength="6" required></div>
+      <div class="field"><label>Lots</label><input id="f-lots" type="number" step="1" min="1" placeholder="10" required></div>
+      <div class="field"><label>Avg buy price</label><input id="f-avg" type="number" step="0.01" min="0.01" placeholder="9000" required></div>
+      <button class="btn primary" type="submit">Add</button>
+    </form>
+  </div>
+
+  <!-- Summary cards -->
+  <div class="cards">
+    <div class="card"><div class="label">Total Value</div><div class="value" id="c-total">—</div><div class="delta" id="c-cost"></div></div>
+    <div class="card"><div class="label">Daily +/−</div><div class="value" id="c-daily">—</div><div class="delta" id="c-daily-sub"></div></div>
+    <div class="card"><div class="label">Unrealized P/L</div><div class="value" id="c-upl">—</div><div class="delta" id="c-upl-pct"></div></div>
+    <div class="card"><div class="label">Positions</div><div class="value" id="c-count">—</div><div class="delta" id="c-beta"></div></div>
+  </div>
+
+  <!-- Positions -->
+  <div class="panel">
+    <div class="section-title">Positions</div>
+    <div class="section-sub">Share % = contribution to total gain (green) or total loss (red) · Beta vs IHSG (^JKSE, 1y daily)</div>
+    <div id="positions"><div class="loading">Loading…</div></div>
+    <div class="stat-row" id="beta-summary"></div>
+  </div>
+
+  <!-- Monte Carlo -->
+  <div class="panel">
+    <div class="section-title">Monte Carlo — 1 year, 2000 paths</div>
+    <div class="btn-row">
+      <button class="btn mc-profile" data-p="aman">Aman</button>
+      <button class="btn mc-profile active" data-p="base">Base</button>
+      <button class="btn mc-profile" data-p="aggressive">Aggressive</button>
+      <span class="section-sub" style="margin:0" id="mc-status"></span>
+    </div>
+    <div id="mc-chart"></div>
+    <div class="stat-row" id="mc-stats"></div>
+  </div>
+
+  <!-- AI advice -->
+  <div class="panel">
+    <div class="section-title">AI Advisor (Gemini)</div>
+    <div class="btn-row">
+      <button class="btn primary" id="btn-advice">Get advice</button>
+      <span class="section-sub" style="margin:0">Strategy:</span>
+      <button class="btn adv-profile active" data-p="">Auto</button>
+      <button class="btn adv-profile" data-p="aman">Aman</button>
+      <button class="btn adv-profile" data-p="base">Base</button>
+      <button class="btn adv-profile" data-p="aggressive">Aggressive</button>
+    </div>
+    <div id="advice"><div class="empty">Analyzes your holdings + beta. Needs GEMINI_API_KEY in .env.</div></div>
+  </div>
+</div>
+
+<script>
+function fmtIDR(v) {
+  if (v == null) return '—';
+  const a = Math.abs(v), s = v < 0 ? '−' : '';
+  if (a >= 1e12) return s + (a/1e12).toFixed(2) + 'T';
+  if (a >= 1e9)  return s + (a/1e9).toFixed(2) + 'B';
+  if (a >= 1e6)  return s + (a/1e6).toFixed(1) + 'M';
+  if (a >= 1e3)  return s + (a/1e3).toFixed(1) + 'K';
+  return s + a.toLocaleString('en-US', {maximumFractionDigits: 0});
+}
+function fmtSigned(v, suffix = '') { if (v == null) return '—'; return (v > 0 ? '+' : '') + fmtIDR(v) + suffix; }
+function clsOf(v) { return v > 0 ? 'pos' : v < 0 ? 'neg' : ''; }
+function showBanner(msg, kind) { const b = document.getElementById('banner'); b.className = 'banner ' + kind; b.innerHTML = msg; }
+
+async function getJSON(url, opts) {
+  const resp = await fetch(url, opts);
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(data.detail || ('HTTP ' + resp.status));
+  return data;
+}
+
+let SUMMARY = null, BETAS = null;
+
+async function loadSummary() {
+  navSetStatus('Loading…', true);
+  SUMMARY = await getJSON('/portfolio/summary');
+  const s = SUMMARY;
+
+  document.getElementById('c-total').textContent = fmtIDR(s.total_value);
+  document.getElementById('c-cost').textContent  = 'cost basis ' + fmtIDR(s.total_cost);
+
+  const d = s.daily_change, cd = document.getElementById('c-daily');
+  if (d) {
+    cd.textContent = fmtSigned(d.value); cd.className = 'value ' + clsOf(d.value);
+    document.getElementById('c-daily-sub').textContent = (d.pct > 0 ? '+' : '') + d.pct + '% vs ' + d.prev_date;
+  } else {
+    cd.textContent = '—';
+    document.getElementById('c-daily-sub').textContent = 'first snapshot today — check back tomorrow';
+  }
+
+  const upl = document.getElementById('c-upl');
+  upl.textContent = fmtSigned(s.unrealized_pl); upl.className = 'value ' + clsOf(s.unrealized_pl);
+  document.getElementById('c-upl-pct').textContent = (s.unrealized_pct > 0 ? '+' : '') + s.unrealized_pct + '% of cost';
+
+  document.getElementById('c-count').textContent = s.positions.length;
+
+  if (s.notes && s.notes.length) showBanner(s.notes.join('<br>'), 'warn'); else document.getElementById('banner').className = 'banner';
+  renderPositions(s);
+  navSetStatus('Ready', true);
+}
+
+function renderPositions(s) {
+  if (!s.positions.length) {
+    document.getElementById('positions').innerHTML = '<div class="empty">No holdings yet — add one above to see analytics.</div>';
+    return;
+  }
+  const share = {};
+  (s.attribution.gainers || []).forEach(a => share[a.ticker] = {pct: a.share_pct, side: 'pos'});
+  (s.attribution.losers  || []).forEach(a => share[a.ticker] = {pct: a.share_pct, side: 'neg'});
+  const betaMap = {};
+  if (BETAS) BETAS.holdings.forEach(h => betaMap[h.ticker] = h.beta);
+
+  const rows = s.positions.map(p => {
+    const sh = share[p.ticker], b = betaMap[p.ticker];
+    return `<tr>
+      <td class="tick">${p.ticker}</td>
+      <td>${p.lots.toLocaleString()}</td>
+      <td>${p.avg_price.toLocaleString()}</td>
+      <td>${p.last_price.toLocaleString()}</td>
+      <td>${fmtIDR(p.market_value)}</td>
+      <td class="${clsOf(p.unrealized_pl)}">${fmtSigned(p.unrealized_pl)}</td>
+      <td class="${clsOf(p.unrealized_pl)}">${(p.unrealized_pct > 0 ? '+' : '') + p.unrealized_pct}%</td>
+      <td class="${sh ? sh.side : ''}">${sh ? sh.pct + '%' : '—'}</td>
+      <td>${b == null ? '—' : b}</td>
+      <td><button class="btn-x" title="Remove" onclick="removeHolding('${p.ticker}')">✕</button></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('positions').innerHTML = `<table>
+    <thead><tr><th>Stock</th><th>Lots</th><th>Avg</th><th>Last</th><th>Value</th>
+    <th>Unrl P/L</th><th>%</th><th>Share</th><th>Beta</th><th></th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+async function loadBetas() {
+  try {
+    BETAS = await getJSON('/portfolio/beta');
+    if (SUMMARY) renderPositions(SUMMARY);
+    document.getElementById('c-beta').textContent = 'portfolio β ' + (BETAS.portfolio_beta == null ? '—' : BETAS.portfolio_beta);
+    document.getElementById('beta-summary').innerHTML =
+      `Portfolio beta vs IHSG: <b>${BETAS.portfolio_beta == null ? '—' : BETAS.portfolio_beta}</b>
+       <span>(${BETAS.coverage_pct}% of value has enough history)</span>`;
+  } catch (e) {
+    document.getElementById('beta-summary').textContent = 'Beta unavailable: ' + e.message;
+  }
+}
+
+// ── Monte Carlo ───────────────────────────────────────────────
+let mcChart = null, mcSeries = [];
+function ensureChart() {
+  if (mcChart) return;
+  const el = document.getElementById('mc-chart');
+  mcChart = LightweightCharts.createChart(el, {
+    height: 320,
+    layout: { background: { color: 'transparent' }, textColor: '#71717a', fontFamily: "'Geist Mono', monospace", fontSize: 11 },
+    grid: { vertLines: { color: '#1f1f23' }, horzLines: { color: '#1f1f23' } },
+    rightPriceScale: { borderColor: '#27272b' },
+    timeScale: { borderColor: '#27272b', visible: false },
+    crosshair: { mode: 0 },
+  });
+  new ResizeObserver(() => mcChart.applyOptions({ width: el.clientWidth })).observe(el);
+}
+
+async function loadMC(profile) {
+  document.getElementById('mc-status').textContent = 'simulating…';
+  try {
+    const mc = await getJSON('/portfolio/montecarlo?profile=' + profile);
+    ensureChart();
+    mcSeries.forEach(s => mcChart.removeSeries(s)); mcSeries = [];
+    const t0 = new Date();
+    const toTime = day => { const d = new Date(t0); d.setDate(d.getDate() + day); return d.toISOString().slice(0, 10); };
+    const mk = (key, color, width) => {
+      const s = mcChart.addLineSeries({ color, lineWidth: width, priceLineVisible: false, lastValueVisible: false });
+      s.setData(mc.bands.map(b => ({ time: toTime(b.day), value: b[key] }))); mcSeries.push(s);
+    };
+    mk('p90', 'rgba(34,197,94,.8)', 1); mk('p50', '#e4e4e7', 2); mk('p10', 'rgba(239,68,68,.8)', 1);
+    const be = mcChart.addLineSeries({ color: 'rgba(99,102,241,.6)', lineWidth: 1, lineStyle: 1, priceLineVisible: false, lastValueVisible: false });
+    be.setData(mc.bands.map(b => ({ time: toTime(b.day), value: mc.cost_basis }))); mcSeries.push(be);
+    mcChart.timeScale().fitContent();
+    document.getElementById('mc-stats').innerHTML = `
+      <span>Recovery to break-even: <b>${mc.already_break_even ? 'already above break-even' : mc.recovery_prob_pct + '%'}</b></span>
+      ${mc.median_recovery_days ? `<span>median <b>${mc.median_recovery_days}</b> trading days</span>` : ''}
+      <span>1y median: <b class="${clsOf(mc.final_p50 - mc.current_value)}">${fmtIDR(mc.final_p50)}</b></span>
+      <span>P10–P90: <b>${fmtIDR(mc.final_p10)} – ${fmtIDR(mc.final_p90)}</b></span>
+      <span>est. vol: <b>${mc.annual_vol_est}%/yr</b> · exposure ×${mc.exposure}</span>`;
+    document.getElementById('mc-status').textContent = '';
+  } catch (e) {
+    document.getElementById('mc-status').textContent = 'failed: ' + e.message;
+  }
+}
+document.querySelectorAll('.mc-profile').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelectorAll('.mc-profile').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active'); loadMC(btn.dataset.p);
+}));
+
+// ── AI advice ─────────────────────────────────────────────────
+document.querySelectorAll('.adv-profile').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelectorAll('.adv-profile').forEach(b => b.classList.remove('active')); btn.classList.add('active');
+}));
+document.getElementById('btn-advice').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-advice');
+  const profile = document.querySelector('.adv-profile.active').dataset.p;
+  btn.disabled = true;
+  document.getElementById('advice').innerHTML = '<div class="loading">Asking Gemini…</div>';
+  try {
+    const a = await getJSON('/portfolio/advice', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile }),
+    });
+    const rows = (a.actions || []).map(x => `<tr>
+      <td class="tick">${x.ticker}</td>
+      <td style="text-align:left"><span class="badge ${x.action}">${x.action}</span></td>
+      <td style="text-align:left; white-space:normal; color:var(--sub)">${x.reason}</td></tr>`).join('');
+    document.getElementById('advice').innerHTML = `
+      <div class="advice-strategy">Strategy: <span class="badge ${a.strategy.recommended}">${a.strategy.recommended}</span>
+        &nbsp;${a.strategy.rationale}</div>
+      <table><thead><tr><th>Stock</th><th style="text-align:left">Action</th><th style="text-align:left">Why</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+      <div class="section-sub" style="margin-top:12px">${a.overall_note || ''} <span style="color:var(--muted)">· ${a.model}</span></div>`;
+  } catch (e) {
+    document.getElementById('advice').innerHTML = `<div class="empty">Advice failed: ${e.message}</div>`;
+  } finally { btn.disabled = false; }
+});
+
+// ── Add / remove holdings ─────────────────────────────────────
+document.getElementById('add-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const ticker = document.getElementById('f-ticker').value.trim().toUpperCase();
+  const lots = parseFloat(document.getElementById('f-lots').value);
+  const avg  = parseFloat(document.getElementById('f-avg').value);
+  if (!ticker || !(lots > 0) || !(avg > 0)) return;
+  try {
+    await getJSON('/portfolio/add', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticker, lots, avg_price: avg }) });
+    e.target.reset(); document.getElementById('f-ticker').focus();
+    await refresh();
+  } catch (err) { showBanner('Could not add: ' + err.message, 'error'); }
+});
+
+async function removeHolding(ticker) {
+  try {
+    await getJSON('/portfolio/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticker }) });
+    await refresh();
+  } catch (err) { showBanner('Could not remove: ' + err.message, 'error'); }
+}
+
+// ── Boot / refresh ────────────────────────────────────────────
+async function refresh() {
+  BETAS = null;
+  try {
+    await loadSummary();
+    if (SUMMARY.positions.length) { loadBetas(); loadMC(document.querySelector('.mc-profile.active').dataset.p); }
+    else {
+      document.getElementById('mc-stats').innerHTML = ''; document.getElementById('beta-summary').innerHTML = '';
+      document.getElementById('c-beta').textContent = '';
+    }
+  } catch (e) {
+    showBanner('Load failed: ' + e.message, 'error');
+    document.getElementById('positions').innerHTML = '<div class="empty">' + e.message + '</div>';
+    navSetStatus('Error', false);
+  }
+}
+refresh();
+</script>
+</body>
+</html>

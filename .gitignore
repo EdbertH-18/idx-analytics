@@ -1,0 +1,15 @@
+# Secrets
+.env
+
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Local runtime state
+holdings.json
+snapshots.json
+
+# Machine-specific
+.DS_Store
+.claude/

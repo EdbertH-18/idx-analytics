@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Screener · IDX Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@300;400;500;600&family=Geist:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="/static/nav.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:       #0c0c0e;
+  --surface:  #131316;
+  --card:     #18181c;
+  --border:   #27272b;
+  --border2:  #1f1f23;
+  --text:     #e4e4e7;
+  --sub:      #71717a;
+  --muted:    #3f3f46;
+  --buy:      #22c55e;
+  --buy-dim:  rgba(34,197,94,.1);
+  --sell:     #ef4444;
+  --sell-dim: rgba(239,68,68,.1);
+  --amber:    #f59e0b;
+  --blue:     #6366f1;
+  --mono:     'Geist Mono', monospace;
+  --sans:     'Geist', system-ui, sans-serif;
+  --r:        6px;
+}
+html, body { height: 100%; }
+body { font-family: var(--mono); font-size: 13px; background: var(--bg); color: var(--text); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+
+/* ── Toolbar ── */
+.toolbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.btn-scan { background: #fff; color: #000; border: none; border-radius: var(--r); font-family: var(--sans); font-weight: 600; font-size: 13px; padding: 8px 20px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background .15s; }
+.btn-scan:hover { background: #e4e4e7; }
+.btn-scan:disabled { opacity: .4; cursor: not-allowed; }
+.scan-spinner { width: 14px; height: 14px; border: 2px solid rgba(0,0,0,.2); border-top-color: #000; border-radius: 50%; animation: spin .5s linear infinite; display: none; }
+.scan-spinner.on { display: block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.toolbar-meta { font-size: 11px; color: var(--sub); }
+.sector-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.sf-pill { font-size: 10px; font-weight: 500; padding: 3px 10px; border-radius: 20px; border: 1px solid var(--border); cursor: pointer; color: var(--sub); background: transparent; font-family: var(--mono); transition: all .15s; white-space: nowrap; }
+.sf-pill:hover { color: var(--text); border-color: var(--sub); }
+.sf-pill.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+/* ── Main ── */
+.main { padding: 24px; }
+.state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 80px 24px; text-align: center; color: var(--muted); }
+.state svg { opacity: .12; }
+.state-h { font-family: var(--sans); font-size: 15px; color: var(--sub); }
+.state p { font-size: 12px; max-width: 260px; line-height: 1.7; }
+.err-bar { display: none; background: rgba(239,68,68,.08); border: 1px solid rgba(239,68,68,.2); border-radius: var(--r); color: var(--sell); padding: 10px 14px; font-size: 12px; margin-bottom: 16px; }
+.err-bar.on { display: block; }
+
+/* ── Table ── */
+.tbl-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.tbl-title { font-family: var(--sans); font-size: 14px; font-weight: 600; }
+.count-badge { font-size: 11px; color: var(--sub); background: var(--card); border: 1px solid var(--border2); border-radius: 4px; padding: 2px 8px; }
+.last-updated { font-size: 11px; color: var(--muted); }
+.tbl-wrap { background: var(--card); border: 1px solid var(--border2); border-radius: var(--r); overflow: hidden; }
+table { width: 100%; border-collapse: collapse; }
+thead { background: var(--surface); border-bottom: 1px solid var(--border); }
+th { font-size: 10px; font-weight: 500; color: var(--sub); letter-spacing: .07em; text-transform: uppercase; padding: 10px 16px; text-align: left; white-space: nowrap; cursor: pointer; user-select: none; }
+th:hover { color: var(--text); }
+th.r { text-align: right; }
+th .si { margin-left: 4px; opacity: .4; font-size: 9px; }
+th.sorted .si { opacity: 1; color: var(--blue); }
+tbody tr { border-bottom: 1px solid var(--border2); cursor: pointer; transition: background .1s; }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: rgba(99,102,241,.06); }
+td { padding: 11px 16px; vertical-align: middle; white-space: nowrap; }
+td.r { text-align: right; }
+
+.stock-cell { display: flex; align-items: center; gap: 10px; }
+.stock-logo { width: 28px; height: 28px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border2); overflow: hidden; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+.stock-logo img { width: 100%; height: 100%; object-fit: contain; }
+.logo-fb { font-size: 10px; font-weight: 700; color: var(--muted); }
+.stock-code { font-weight: 600; font-size: 14px; color: #fff; }
+.stock-name { font-size: 11px; color: var(--sub); max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.sector-badge { display: inline-block; font-size: 10px; font-weight: 500; padding: 2px 8px; border-radius: 3px; background: var(--surface); color: var(--sub); border: 1px solid var(--border2); white-space: nowrap; }
+.vol-cell { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.vol-bar-wrap { width: 60px; height: 4px; background: var(--border2); border-radius: 2px; overflow: hidden; }
+.vol-bar { height: 100%; border-radius: 2px; background: var(--amber); }
+.vol-num { font-weight: 600; min-width: 44px; text-align: right; color: var(--amber); }
+.chg { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 3px; }
+.chg.pos { background: var(--buy-dim); color: var(--buy); }
+.chg.neg { background: var(--sell-dim); color: var(--sell); }
+.chg.flat { color: var(--muted); }
+.arrow-hint { color: var(--muted); font-size: 12px; }
+tbody tr:hover .arrow-hint { color: var(--blue); }
+</style>
+</head>
+<body>
+
+<div id="nav-root"></div>
+
+<div class="toolbar">
+  <button class="btn-scan" id="scanBtn" onclick="scan()">
+    <div class="scan-spinner" id="scanSpinner"></div>
+    <span id="scanLabel">Scan Now</span>
+  </button>
+  <div class="toolbar-meta" id="toolbarMeta"></div>
+  <div class="sector-filters" id="sectorFilters">
+    <button class="sf-pill all active" data-sector="all" onclick="filterSector(this)">All</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="err-bar" id="errBar"></div>
+
+  <div class="state" id="emptyState">
+    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+      <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+    </svg>
+    <div class="state-h">No data yet</div>
+    <p>Click Scan Now to fetch today's volume spike stocks from TradingView.</p>
+  </div>
+
+  <div id="results" style="display:none">
+    <div class="tbl-header">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span class="tbl-title">Volume Spikes</span>
+        <span class="count-badge" id="countBadge">0</span>
+      </div>
+      <span class="last-updated" id="lastUpdated"></span>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th onclick="sortBy('code')" data-col="code">Stock <span class="si">↕</span></th>
+            <th onclick="sortBy('sector')" data-col="sector">Sector <span class="si">↕</span></th>
+            <th class="r" onclick="sortBy('price')" data-col="price">Price <span class="si">↕</span></th>
+            <th class="r" onclick="sortBy('change_pct')" data-col="change_pct">Chg% <span class="si">↕</span></th>
+            <th class="r" onclick="sortBy('value_traded')" data-col="value_traded">Value <span class="si">↕</span></th>
+            <th class="r sorted" onclick="sortBy('volume_change')" data-col="volume_change">Vol × <span class="si">↓</span></th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+var allStocks    = [];
+var filtered     = [];
+var activeSector = 'all';
+var sortCol      = 'volume_change';
+var sortAsc      = false;
+
+function fVal(n) {
+  if (!n) return '—';
+  var a = Math.abs(n);
+  if (a >= 1e12) return 'Rp ' + (a/1e12).toFixed(2) + 'T';
+  if (a >= 1e9)  return 'Rp ' + (a/1e9).toFixed(2)  + 'B';
+  if (a >= 1e6)  return 'Rp ' + (a/1e6).toFixed(1)  + 'M';
+  return 'Rp ' + a.toLocaleString('id-ID');
+}
+
+function lastTradingDay() {
+  var d   = new Date();
+  var day = d.getDay();
+  if (day === 0) d.setDate(d.getDate() - 2);
+  if (day === 6) d.setDate(d.getDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+function openAnalysis(code) {
+  window.location.href = '/?stock=' + code + '&date=' + lastTradingDay() + '&autoload=true';
+}
+
+function showErr(msg) {
+  var el = document.getElementById('errBar');
+  el.textContent = msg;
+  el.className = 'err-bar on';
+}
+
+// ── Scan ──────────────────────────────────────────────────────
+async function scan() {
+  document.getElementById('scanBtn').disabled = true;
+  document.getElementById('scanSpinner').className = 'scan-spinner on';
+  document.getElementById('scanLabel').textContent = 'Scanning...';
+  document.getElementById('errBar').className = 'err-bar';
+  document.getElementById('emptyState').style.display = 'none';
+
+  try {
+    var resp = await fetch('/screener-data');
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    var json = await resp.json();
+
+    allStocks = Array.isArray(json) ? json : (json.items || []);
+    buildSectors();
+    applyFilter();
+
+    var now = new Date();
+    document.getElementById('lastUpdated').textContent =
+      'Updated ' + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) +
+      ' · ' + allStocks.length + ' stocks';
+    document.getElementById('results').style.display = 'block';
+
+  } catch (e) {
+    showErr('Failed: ' + e.message);
+    document.getElementById('emptyState').style.display = 'flex';
+  } finally {
+    document.getElementById('scanBtn').disabled = false;
+    document.getElementById('scanSpinner').className = 'scan-spinner';
+    document.getElementById('scanLabel').textContent = 'Scan Now';
+  }
+}
+
+// ── Sectors ───────────────────────────────────────────────────
+function buildSectors() {
+  var seen = {};
+  var sectors = [];
+  for (var i = 0; i < allStocks.length; i++) {
+    var sec = allStocks[i].sector;
+    if (sec && !seen[sec]) { seen[sec] = true; sectors.push(sec); }
+  }
+  sectors.sort();
+
+  var wrap = document.getElementById('sectorFilters');
+  wrap.innerHTML = '<button class="sf-pill all active" data-sector="all" onclick="filterSector(this)">All</button>';
+  for (var j = 0; j < sectors.length; j++) {
+    var btn = document.createElement('button');
+    btn.className = 'sf-pill';
+    btn.setAttribute('data-sector', sectors[j]);
+    btn.textContent = sectors[j];
+    btn.onclick = (function(b) { return function() { filterSector(b); }; })(btn);
+    wrap.appendChild(btn);
+  }
+}
+
+function filterSector(btn) {
+  var pills = document.querySelectorAll('.sf-pill');
+  for (var i = 0; i < pills.length; i++) pills[i].classList.remove('active');
+  btn.classList.add('active');
+  activeSector = btn.getAttribute('data-sector');
+  applyFilter();
+}
+
+function applyFilter() {
+  if (activeSector === 'all') {
+    filtered = allStocks.slice();
+  } else {
+    filtered = [];
+    for (var i = 0; i < allStocks.length; i++) {
+      if (allStocks[i].sector === activeSector) filtered.push(allStocks[i]);
+    }
+  }
+  sortAndRender();
+}
+
+// ── Sort ──────────────────────────────────────────────────────
+function sortBy(col) {
+  if (sortCol === col) { sortAsc = !sortAsc; }
+  else { sortCol = col; sortAsc = (col === 'code' || col === 'sector'); }
+
+  var ths = document.querySelectorAll('th[data-col]');
+  for (var i = 0; i < ths.length; i++) {
+    ths[i].classList.remove('sorted');
+    ths[i].querySelector('.si').textContent = '↕';
+  }
+  var active = document.querySelector('th[data-col="' + col + '"]');
+  if (active) {
+    active.classList.add('sorted');
+    active.querySelector('.si').textContent = sortAsc ? '↑' : '↓';
+  }
+  sortAndRender();
+}
+
+function sortAndRender() {
+  var sorted = filtered.slice().sort(function(a, b) {
+    var av = a[sortCol], bv = b[sortCol];
+    if (typeof av === 'string') return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+    return sortAsc ? av - bv : bv - av;
+  });
+  renderTable(sorted);
+}
+
+// ── Render ────────────────────────────────────────────────────
+function renderTable(stocks) {
+  document.getElementById('countBadge').textContent = stocks.length + ' stocks';
+
+  var maxVol = 1;
+  for (var i = 0; i < stocks.length; i++) {
+    if ((stocks[i].volume_change || 0) > maxVol) maxVol = stocks[i].volume_change;
+  }
+
+  var html = '';
+  for (var i = 0; i < stocks.length; i++) {
+    var s       = stocks[i];
+    var vc      = s.volume_change || 0;
+    var volPct  = Math.min((vc / maxVol) * 100, 100).toFixed(1);
+    var volX    = vc / 100;
+    var volLbl  = volX >= 10 ? volX.toFixed(0) + 'x' : volX.toFixed(1) + 'x';
+    var chg     = s.change_pct || 0;
+    var chgCls  = chg > 0 ? 'pos' : chg < 0 ? 'neg' : 'flat';
+    var chgLbl  = chg === 0 ? '0%' : (chg > 0 ? '+' : '') + chg.toFixed(2) + '%';
+    var price   = Math.round(s.price || 0).toLocaleString('id-ID');
+    var code    = s.code || '';
+    var name    = (s.name || code).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    var sector  = s.sector || '—';
+    var init    = code.slice(0, 2);
+    var logoSrc = s.logoid ? 'https://s3-symbol-logo.tradingview.com/' + s.logoid + '--big.svg' : '';
+
+    var logoHtml;
+    if (logoSrc) {
+      logoHtml = '<img src="' + logoSrc + '" alt="' + code + '" style="width:100%;height:100%;object-fit:contain" ' +
+                 'onerror="this.parentNode.innerHTML=\'<span class=\\\'logo-fb\\\'>' + init + '</span>\'">';
+    } else {
+      logoHtml = '<span class="logo-fb">' + init + '</span>';
+    }
+
+    html +=
+      '<tr onclick="openAnalysis(\'' + code + '\')">' +
+        '<td>' +
+          '<div class="stock-cell">' +
+            '<div class="stock-logo">' + logoHtml + '</div>' +
+            '<div>' +
+              '<div class="stock-code">' + code + '</div>' +
+              '<div class="stock-name" title="' + name + '">' + name + '</div>' +
+            '</div>' +
+          '</div>' +
+        '</td>' +
+        '<td><span class="sector-badge">' + sector + '</span></td>' +
+        '<td class="r">Rp ' + price + '</td>' +
+        '<td class="r"><span class="chg ' + chgCls + '">' + chgLbl + '</span></td>' +
+        '<td class="r">' + fVal(s.value_traded) + '</td>' +
+        '<td class="r">' +
+          '<div class="vol-cell">' +
+            '<div class="vol-bar-wrap"><div class="vol-bar" style="width:' + volPct + '%"></div></div>' +
+            '<span class="vol-num">' + volLbl + '</span>' +
+          '</div>' +
+        '</td>' +
+        '<td class="r"><span class="arrow-hint">→</span></td>' +
+      '</tr>';
+  }
+
+  document.getElementById('tableBody').innerHTML = html;
+}
+
+// Auto-scan on page load
+scan();
+</script>
+</body>
+</html>
